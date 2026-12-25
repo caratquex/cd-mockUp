@@ -9,6 +9,7 @@ import {
   type SlotId,
   type TrayColor,
 } from '../config/slots';
+import type { ProjectMeta } from '../services/projectStorage';
 
 export interface SlotTransform {
   fit: FitMode;
@@ -25,6 +26,7 @@ export interface SlotData extends SlotTransform {
   naturalHeight: number;
   autoBleedDetected: boolean;
   visible: boolean;
+  fileName: string | null;
   revision: number;
 }
 
@@ -51,6 +53,7 @@ export interface PersistedSettings {
       naturalWidth: number;
       naturalHeight: number;
       visible?: boolean;
+      fileName?: string | null;
     }
   >;
 }
@@ -83,18 +86,36 @@ interface MockupState {
   hydrated: boolean;
   lastBlobChange: { slot: SlotId; nonce: number } | null;
 
+  projects: ProjectMeta[];
+  activeProjectId: string;
+  isSwitchingProject: boolean;
+  folderSyncNeeded: boolean;
+  isSyncingFolder: boolean;
+
   selectSlot: (slot: SlotId, pulse?: boolean) => void;
   setHoveredSlot: (slot: SlotId | null) => void;
   setSlotImage: (
     slot: SlotId,
     blob: Blob,
-    options?: { silent?: boolean; skipAutoBleed?: boolean; sourceLabel?: string; preserveTransform?: boolean }
+    options?: {
+      silent?: boolean;
+      skipAutoBleed?: boolean;
+      sourceLabel?: string;
+      preserveTransform?: boolean;
+      fileName?: string | null;
+      skipBlobEvent?: boolean;
+    }
   ) => Promise<void>;
   hydrateSlotBlob: (slot: SlotId, blob: Blob, meta?: Partial<SlotData>) => void;
   clearSlot: (slot: SlotId) => void;
   toggleSlotVisibility: (slot: SlotId) => void;
   updateSlotTransform: (slot: SlotId, partial: Partial<SlotTransform>) => void;
   resetSlotTransform: (slot: SlotId) => void;
+  setProjectsState: (activeProjectId: string, projects: ProjectMeta[]) => void;
+  setIsSwitchingProject: (v: boolean) => void;
+  setFolderSyncNeeded: (v: boolean) => void;
+  setIsSyncingFolder: (v: boolean) => void;
+  resetWorkspaceForProjectLoad: () => void;
 
   setLidOpen: (v: number) => void;
   toggleLidOpen: () => void;
@@ -139,6 +160,7 @@ function makeInitialSlots(): Record<SlotId, SlotData> {
       naturalHeight: 0,
       autoBleedDetected: false,
       visible: true,
+      fileName: null,
       revision: 0,
     };
   }
@@ -186,6 +208,12 @@ export const useMockupStore = create<MockupState>((set, get) => ({
   hydrated: false,
   lastBlobChange: null,
 
+  projects: [],
+  activeProjectId: 'proj-default',
+  isSwitchingProject: false,
+  folderSyncNeeded: false,
+  isSyncingFolder: false,
+
   selectSlot: (slot, pulse = true) => {
     set({
       activeSlot: slot,
@@ -227,15 +255,18 @@ export const useMockupStore = create<MockupState>((set, get) => ({
       trimBleed: nextTrim,
       autoBleedDetected: detected,
       visible: true,
+      fileName: options.fileName !== undefined ? options.fileName : (blob instanceof File ? blob.name : prev.fileName),
       revision: prev.revision + 1,
     };
 
-    blobNonce += 1;
+    if (!options.skipBlobEvent) {
+      blobNonce += 1;
+    }
     set((s) => ({
-      activeSlot: slot,
+      activeSlot: options.skipBlobEvent ? s.activeSlot : slot,
       obiVariant: nextObi,
-      selectionPulse: { slot, at: performance.now() },
-      lastBlobChange: { slot, nonce: blobNonce },
+      selectionPulse: options.skipBlobEvent ? s.selectionPulse : { slot, at: performance.now() },
+      lastBlobChange: options.skipBlobEvent ? s.lastBlobChange : { slot, nonce: blobNonce },
       slots: {
         ...s.slots,
         [slot]: nextSlotData,
@@ -290,6 +321,7 @@ export const useMockupStore = create<MockupState>((set, get) => ({
           naturalHeight: 0,
           autoBleedDetected: false,
           visible: true,
+          fileName: null,
           revision: prev.revision + 1,
         },
       },
@@ -397,6 +429,43 @@ export const useMockupStore = create<MockupState>((set, get) => ({
 
   setHydrated: (hydrated) => set({ hydrated }),
 
+  setProjectsState: (activeProjectId, projects) => set({ activeProjectId, projects }),
+  setIsSwitchingProject: (isSwitchingProject) => set({ isSwitchingProject }),
+  setFolderSyncNeeded: (folderSyncNeeded) => set({ folderSyncNeeded }),
+  setIsSyncingFolder: (isSyncingFolder) => set({ isSyncingFolder }),
+
+  resetWorkspaceForProjectLoad: () => {
+    const curSlots = get().slots;
+    const nextSlots = makeInitialSlots();
+    for (const s of CD_SLOTS) {
+      const prev = curSlots[s.id];
+      if (prev.previewUrl) {
+        URL.revokeObjectURL(prev.previewUrl);
+      }
+      // Increment revision above previous so JewelCase textures clear cleanly
+      nextSlots[s.id].revision = prev.revision + 1;
+    }
+    set({
+      activeSlot: 'front_cover',
+      hoveredSlot: null,
+      selectionPulse: null,
+      slots: nextSlots,
+      lidOpen: 0,
+      discLift: 0,
+      bookletSlide: 0,
+      paperStock: 'silk',
+      discInk: 'white',
+      trayColor: 'clear',
+      obiVariant: '15_105_30',
+      roomPreset: 'studio',
+      lightBrightness: 1.25,
+      lightAngle: 0,
+      autoRotate: false,
+      exportScale: 2,
+      folderSyncNeeded: false,
+    });
+  },
+
   applyPersistedSettings: (settings) => {
     set((s) => {
       const nextSlots = { ...s.slots };
@@ -415,6 +484,7 @@ export const useMockupStore = create<MockupState>((set, get) => ({
               naturalWidth: t.naturalWidth ?? 0,
               naturalHeight: t.naturalHeight ?? 0,
               visible: t.visible ?? true,
+              fileName: t.fileName ?? null,
             };
           }
         }

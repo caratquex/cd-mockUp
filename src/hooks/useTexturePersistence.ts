@@ -1,13 +1,20 @@
 import { useEffect, useRef } from 'react';
-import { del, get, set } from 'idb-keyval';
-import { CD_SLOTS, type SlotId } from '../config/slots';
-import { useMockupStore, type PersistedSettings } from '../store/useMockupStore';
-
-const SETTINGS_KEY = 'cd-mockup:v1:settings';
-const BLOB_PREFIX = 'cd-mockup:v1:blob:';
+import {
+  buildSettingsSnapshot,
+  loadProjectIntoStore,
+} from '../services/projectManager';
+import {
+  loadOrMigrateRegistry,
+  saveProjectBlob,
+  saveProjectSettings,
+  saveSlotFileHandle,
+} from '../services/projectStorage';
+import { useMockupStore } from '../store/useMockupStore';
 
 export function useTexturePersistence() {
   const hydrated = useMockupStore((s) => s.hydrated);
+  const activeProjectId = useMockupStore((s) => s.activeProjectId);
+  const isSwitchingProject = useMockupStore((s) => s.isSwitchingProject);
   const lastBlobChange = useMockupStore((s) => s.lastBlobChange);
   const lidOpen = useMockupStore((s) => s.lidOpen);
   const discLift = useMockupStore((s) => s.discLift);
@@ -26,27 +33,18 @@ export function useTexturePersistence() {
 
   const saveTimerRef = useRef<number | null>(null);
 
-  // Hydrate once on mount (StrictMode-safe: no one-shot ref blocking remount!)
+  // Hydrate registry + migrate legacy v1 data + load active project (StrictMode-safe)
   useEffect(() => {
     let cancelled = false;
 
     (async () => {
       try {
-        const settings = await get<PersistedSettings>(SETTINGS_KEY);
-        if (!cancelled && settings) {
-          useMockupStore.getState().applyPersistedSettings(settings);
-        }
-        await Promise.all(
-          CD_SLOTS.map(async (spec) => {
-            const blob = await get<Blob>(`${BLOB_PREFIX}${spec.id}`);
-            if (!cancelled && blob instanceof Blob && blob.size > 0) {
-              const savedMeta = settings?.transforms?.[spec.id];
-              useMockupStore.getState().hydrateSlotBlob(spec.id, blob, savedMeta);
-            }
-          })
-        );
+        const reg = await loadOrMigrateRegistry();
+        if (cancelled) return;
+        useMockupStore.getState().setProjectsState(reg.activeProjectId, reg.projects);
+        await loadProjectIntoStore(reg.activeProjectId);
       } catch {
-        // IndexedDB may be unavailable in private contexts; continue cleanly in-memory
+        // IndexedDB unavailable in private contexts; continue cleanly in-memory
       } finally {
         if (!cancelled) {
           useMockupStore.getState().setHydrated(true);
@@ -59,58 +57,26 @@ export function useTexturePersistence() {
     };
   }, []);
 
-  // Persist individual slot blobs when replaced or cleared
+  // Persist individual slot blobs scoped to active project when replaced or cleared
   useEffect(() => {
-    if (!hydrated || !lastBlobChange) return;
+    if (!hydrated || isSwitchingProject || !lastBlobChange) return;
     const slotId = lastBlobChange.slot;
     const blob = useMockupStore.getState().slots[slotId].blob;
-    const key = `${BLOB_PREFIX}${slotId}`;
-    if (blob) {
-      void set(key, blob).catch(() => {});
-    } else {
-      void del(key).catch(() => {});
+    void saveProjectBlob(activeProjectId, slotId, blob).catch(() => {});
+    if (!blob) {
+      void saveSlotFileHandle(activeProjectId, slotId, null).catch(() => {});
     }
-  }, [hydrated, lastBlobChange]);
+  }, [hydrated, isSwitchingProject, activeProjectId, lastBlobChange]);
 
-  // Debounced settings persistence
+  // Debounced per-project settings persistence
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || isSwitchingProject || !activeProjectId) return;
     if (saveTimerRef.current !== null) {
       window.clearTimeout(saveTimerRef.current);
     }
     saveTimerRef.current = window.setTimeout(() => {
-      const transforms = {} as PersistedSettings['transforms'];
-      for (const spec of CD_SLOTS) {
-        const d = slots[spec.id];
-        transforms[spec.id as SlotId] = {
-          fit: d.fit,
-          scale: d.scale,
-          offsetX: d.offsetX,
-          offsetY: d.offsetY,
-          trimBleed: d.trimBleed,
-          autoBleedDetected: d.autoBleedDetected,
-          naturalWidth: d.naturalWidth,
-          naturalHeight: d.naturalHeight,
-          visible: d.visible,
-        };
-      }
-      const payload: PersistedSettings = {
-        lidOpen,
-        discLift,
-        bookletSlide,
-        paperStock,
-        discInk,
-        trayColor,
-        obiVariant,
-        roomPreset,
-        lightBrightness,
-        lightAngle,
-        autoRotate,
-        exportScale,
-        activeSlot,
-        transforms,
-      };
-      void set(SETTINGS_KEY, payload).catch(() => {});
+      const payload = buildSettingsSnapshot();
+      void saveProjectSettings(activeProjectId, payload).catch(() => {});
       saveTimerRef.current = null;
     }, 200);
 
@@ -122,6 +88,8 @@ export function useTexturePersistence() {
     };
   }, [
     hydrated,
+    isSwitchingProject,
+    activeProjectId,
     lidOpen,
     discLift,
     bookletSlide,

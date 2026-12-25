@@ -1,15 +1,22 @@
 import { useEffect, useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from 'react';
 import {
+  Check,
   ChevronDown,
   ChevronRight,
   Download,
   Eye,
   EyeOff,
+  Folder,
+  FolderOpen,
   GripHorizontal,
   ImagePlus,
+  Pencil,
+  Plus,
+  RefreshCw,
   RotateCcw,
   RotateCw,
   SlidersHorizontal,
+  Trash2,
   X,
 } from 'lucide-react';
 import {
@@ -25,6 +32,17 @@ import {
   type TrayColor,
 } from '../../config/slots';
 import { ingestFiles } from '../../hooks/useClipboardPaste';
+import {
+  createProject,
+  deleteProject,
+  importFolderFilesFallback,
+  linkFolderToActiveProject,
+  pickLocalFileForSlot,
+  renameProject,
+  switchProject,
+  syncActiveProjectFromDisk,
+  unlinkFolderFromActiveProject,
+} from '../../services/projectManager';
 import { useMockupStore, type RoomLightingPreset } from '../../store/useMockupStore';
 
 interface FloatingPanelProps {
@@ -198,6 +216,10 @@ export function FloatingPanel({ onExportPng }: FloatingPanelProps) {
   const exportScale = useMockupStore((s) => s.exportScale);
   const isExporting = useMockupStore((s) => s.isExporting);
   const uiVisible = useMockupStore((s) => s.uiVisible);
+  const projects = useMockupStore((s) => s.projects);
+  const activeProjectId = useMockupStore((s) => s.activeProjectId);
+  const folderSyncNeeded = useMockupStore((s) => s.folderSyncNeeded);
+  const isSyncingFolder = useMockupStore((s) => s.isSyncingFolder);
 
   const selectSlot = useMockupStore((s) => s.selectSlot);
   const clearSlot = useMockupStore((s) => s.clearSlot);
@@ -227,11 +249,36 @@ export function FloatingPanel({ onExportPng }: FloatingPanelProps) {
     lighting: false,
   });
   const [dragSlot, setDragSlot] = useState<SlotId | null>(null);
+  const [projectMenuOpen, setProjectMenuOpen] = useState(false);
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [renameDraft, setRenameDraft] = useState('');
   const [pos, setPos] = useState({ x: 16, y: 16 });
   const dragStateRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const projectMenuRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
   const pickerSlotRef = useRef<SlotId>('front_cover');
+
+  const activeProject = projects.find((p) => p.id === activeProjectId) ?? projects[0] ?? null;
+
+  useEffect(() => {
+    if (folderInputRef.current) {
+      folderInputRef.current.setAttribute('webkitdirectory', '');
+      folderInputRef.current.setAttribute('directory', '');
+    }
+  }, [uiVisible]);
+
+  useEffect(() => {
+    if (!projectMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (projectMenuRef.current && !projectMenuRef.current.contains(e.target as Node)) {
+        setProjectMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [projectMenuOpen]);
 
   const activeData = slots[activeSlot];
   const activeSpecLabel = formatTrimSpec(activeSlot, obiVariant);
@@ -283,12 +330,40 @@ export function FloatingPanel({ onExportPng }: FloatingPanelProps) {
     dragStateRef.current = null;
   };
 
-  const openFilePicker = (slotId: SlotId) => {
+  const openFilePicker = async (slotId: SlotId) => {
     pickerSlotRef.current = slotId;
     selectSlot(slotId, true);
-    if (fileInputRef.current) {
+    const res = await pickLocalFileForSlot(slotId);
+    if (res === 'fallback' && fileInputRef.current) {
       fileInputRef.current.value = '';
       fileInputRef.current.click();
+    }
+  };
+
+  const handleLinkFolder = async () => {
+    const res = await linkFolderToActiveProject();
+    if (res === 'fallback' && folderInputRef.current) {
+      folderInputRef.current.value = '';
+      folderInputRef.current.click();
+    }
+  };
+
+  const startRename = () => {
+    if (!activeProject) return;
+    setProjectMenuOpen(false);
+    setRenameDraft(activeProject.name);
+    setIsRenaming(true);
+  };
+
+  const commitRename = async () => {
+    if (!activeProject) {
+      setIsRenaming(false);
+      return;
+    }
+    const next = renameDraft.trim();
+    setIsRenaming(false);
+    if (next && next !== activeProject.name) {
+      await renameProject(activeProject.id, next);
     }
   };
 
@@ -334,6 +409,77 @@ export function FloatingPanel({ onExportPng }: FloatingPanelProps) {
         >
           <RotateCw className="h-3.5 w-3.5" />
         </button>
+
+        {/* Compact top-left project switcher pill */}
+        <div ref={projectMenuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setProjectMenuOpen((v) => !v)}
+            aria-label="Switch project"
+            className="flex h-8 max-w-[168px] items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#101114]/78 px-2.5 text-[11.5px] font-medium text-white/85 shadow-lg backdrop-blur-md transition-colors hover:bg-[#101114]/92 hover:text-white"
+          >
+            <Folder className="h-3 w-3 shrink-0 text-white/50" />
+            <span className="truncate">{activeProject?.name ?? 'Untitled CD'}</span>
+            <ChevronDown className="h-3 w-3 shrink-0 text-white/45" />
+          </button>
+
+          {projectMenuOpen && (
+            <div className="studio-scroll absolute left-0 top-9 z-30 flex max-h-[260px] w-[210px] flex-col gap-0.5 overflow-y-auto rounded-[10px] border border-white/[0.12] bg-[#101114]/94 p-1.5 shadow-[0_14px_38px_rgba(0,0,0,0.46)] backdrop-blur-xl">
+              {projects.map((p) => {
+                const isActive = p.id === activeProjectId;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setProjectMenuOpen(false);
+                      void switchProject(p.id);
+                    }}
+                    className={`flex items-center justify-between gap-2 rounded-[7px] px-2 py-1.5 text-left text-[11.5px] transition-colors ${
+                      isActive
+                        ? 'bg-white/[0.12] text-white'
+                        : 'text-white/70 hover:bg-white/[0.06] hover:text-white'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-medium">{p.name}</div>
+                      {p.linkedFolderName && (
+                        <div className="truncate text-[9.5px] text-white/40">
+                          {p.linkedFolderName}
+                        </div>
+                      )}
+                    </div>
+                    {isActive && <Check className="h-3 w-3 shrink-0 text-white/80" />}
+                  </button>
+                );
+              })}
+              <div className="mt-1 border-t border-white/[0.08] pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProjectMenuOpen(false);
+                    void createProject();
+                  }}
+                  className="flex w-full items-center gap-1.5 rounded-[7px] px-2 py-1.5 text-[11px] font-medium text-white/70 transition-colors hover:bg-white/[0.08] hover:text-white"
+                >
+                  <Plus className="h-3 w-3" />
+                  New project
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {folderSyncNeeded && (
+          <button
+            type="button"
+            onClick={() => void syncActiveProjectFromDisk()}
+            aria-label="Sync linked folder"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/25 bg-[#101114]/86 text-white shadow-lg backdrop-blur-md transition-colors hover:bg-white hover:text-[#0d0e11]"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isSyncingFolder ? 'animate-spin' : ''}`} />
+          </button>
+        )}
       </div>
     );
   }
@@ -351,6 +497,16 @@ export function FloatingPanel({ onExportPng }: FloatingPanelProps) {
         className="hidden"
         onChange={(e) => {
           void ingestFiles(e.target.files, pickerSlotRef.current, 'Loaded');
+        }}
+      />
+      <input
+        ref={folderInputRef}
+        type="file"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          void importFolderFilesFallback(e.target.files);
+          e.target.value = '';
         }}
       />
 
@@ -376,6 +532,141 @@ export function FloatingPanel({ onExportPng }: FloatingPanelProps) {
         >
           <X className="h-3 w-3" />
         </button>
+      </div>
+
+      {/* Compact Project & Local Folder strip */}
+      <div className="flex flex-col gap-1.5 border-b border-white/[0.08] px-2 py-2">
+        <div ref={projectMenuRef} className="relative flex items-center gap-1">
+          {isRenaming ? (
+            <input
+              autoFocus
+              type="text"
+              value={renameDraft}
+              onChange={(e) => setRenameDraft(e.target.value)}
+              onBlur={() => void commitRename()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void commitRename();
+                if (e.key === 'Escape') setIsRenaming(false);
+              }}
+              aria-label="Project name"
+              className="h-6 min-w-0 flex-1 rounded-[6px] border border-white/25 bg-white/[0.08] px-2 text-[11.5px] font-medium text-white outline-none"
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setProjectMenuOpen((v) => !v)}
+              aria-label="Select project"
+              className="flex h-6 min-w-0 flex-1 items-center justify-between gap-1 rounded-[6px] border border-white/[0.08] bg-white/[0.05] px-2 text-[11.5px] font-medium text-white/88 transition-colors hover:bg-white/[0.09] hover:text-white"
+            >
+              <span className="truncate">{activeProject?.name ?? 'Untitled CD'}</span>
+              <ChevronDown className="h-3 w-3 shrink-0 text-white/45" />
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => void createProject()}
+            aria-label="New project"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-white/[0.05] text-white/60 transition-colors hover:bg-white/[0.12] hover:text-white"
+          >
+            <Plus className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            onClick={startRename}
+            aria-label="Rename project"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-white/[0.05] text-white/60 transition-colors hover:bg-white/[0.12] hover:text-white"
+          >
+            <Pencil className="h-2.5 w-2.5" />
+          </button>
+          {projects.length > 1 && activeProject && (
+            <button
+              type="button"
+              onClick={() => void deleteProject(activeProject.id)}
+              aria-label="Delete project"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-white/[0.05] text-white/50 transition-colors hover:bg-red-500/20 hover:text-red-300"
+            >
+              <Trash2 className="h-2.5 w-2.5" />
+            </button>
+          )}
+
+          {projectMenuOpen && !isRenaming && (
+            <div className="studio-scroll absolute left-0 right-0 top-7 z-30 flex max-h-[220px] flex-col gap-0.5 overflow-y-auto rounded-[9px] border border-white/[0.12] bg-[#121419]/96 p-1 shadow-[0_14px_34px_rgba(0,0,0,0.5)] backdrop-blur-xl">
+              {projects.map((p) => {
+                const isActive = p.id === activeProjectId;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setProjectMenuOpen(false);
+                      void switchProject(p.id);
+                    }}
+                    className={`flex items-center justify-between gap-2 rounded-[6px] px-2 py-1.5 text-left text-[11px] transition-colors ${
+                      isActive
+                        ? 'bg-white/[0.12] text-white'
+                        : 'text-white/70 hover:bg-white/[0.06] hover:text-white'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-medium">{p.name}</div>
+                      {p.linkedFolderName && (
+                        <div className="truncate text-[9.5px] text-white/40">
+                          {p.linkedFolderName}
+                        </div>
+                      )}
+                    </div>
+                    {isActive && <Check className="h-3 w-3 shrink-0 text-white/80" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Local folder link & 1-click sync */}
+        {activeProject?.linkedFolderName ? (
+          <div className="flex items-center justify-between gap-1 rounded-[6px] bg-white/[0.04] px-2 py-1">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+              <Folder className="h-3 w-3 shrink-0 text-white/50" />
+              <span className="truncate text-[10.5px] text-white/70">
+                {activeProject.linkedFolderName}
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => void syncActiveProjectFromDisk()}
+                aria-label="Sync local folder"
+                className={`flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
+                  folderSyncNeeded
+                    ? 'bg-white/[0.2] text-white hover:bg-white/[0.28]'
+                    : 'bg-white/[0.06] text-white/65 hover:bg-white/[0.14] hover:text-white'
+                }`}
+              >
+                <RefreshCw className={`h-2.5 w-2.5 ${isSyncingFolder ? 'animate-spin' : ''}`} />
+                Sync
+              </button>
+              <button
+                type="button"
+                onClick={() => void unlinkFolderFromActiveProject()}
+                aria-label="Unlink folder"
+                className="flex h-4 w-4 items-center justify-center rounded text-white/35 transition-colors hover:bg-white/[0.1] hover:text-white"
+              >
+                <X className="h-2.5 w-2.5" />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void handleLinkFolder()}
+            className="flex w-full items-center justify-center gap-1.5 rounded-[6px] border border-dashed border-white/[0.12] bg-white/[0.02] py-1 text-[10.5px] font-medium text-white/58 transition-colors hover:border-white/[0.25] hover:bg-white/[0.06] hover:text-white/90"
+          >
+            <FolderOpen className="h-3 w-3" />
+            Link local folder
+          </button>
+        )}
       </div>
 
       {/* Organized collapsible section blocks */}
