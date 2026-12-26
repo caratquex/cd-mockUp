@@ -12,26 +12,34 @@ export interface PaperStockConfig {
   clearcoat: number;
   clearcoatRoughness: number;
   bumpScale: number;
+  specularIntensity: number;
+  envMapIntensity: number;
 }
 
 export const PAPER_STOCK_PRESETS: Record<PaperStock, PaperStockConfig> = {
   silk: {
-    roughness: 0.42,
-    clearcoat: 0.1,
-    clearcoatRoughness: 0.28,
-    bumpScale: 0.0018,
+    roughness: 0.54,
+    clearcoat: 0.04,
+    clearcoatRoughness: 0.40,
+    bumpScale: 0.0016,
+    specularIntensity: 0.28,
+    envMapIntensity: 0.55,
   },
   gloss: {
-    roughness: 0.18,
-    clearcoat: 0.42,
-    clearcoatRoughness: 0.08,
-    bumpScale: 0.0007,
+    roughness: 0.20,
+    clearcoat: 0.32,
+    clearcoatRoughness: 0.10,
+    bumpScale: 0.0006,
+    specularIntensity: 0.55,
+    envMapIntensity: 0.72,
   },
   matte: {
-    roughness: 0.86,
+    roughness: 0.92,
     clearcoat: 0.0,
-    clearcoatRoughness: 0.52,
+    clearcoatRoughness: 0.65,
     bumpScale: 0.0028,
+    specularIntensity: 0.10,
+    envMapIntensity: 0.42,
   },
 };
 
@@ -357,33 +365,33 @@ export function getProceduralBaseAssets(maxAnisotropy: number): ProceduralBaseAs
  */
 export function createPolystyrenePaneMaterial(base: ProceduralBaseAssets): THREE.MeshPhysicalMaterial {
   const mat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#ffffff'),
+    color: new THREE.Color('#000000'),
     transparent: true,
-    opacity: 0.045,
-    roughness: 0.025,
+    opacity: 1.0,
+    roughness: 0.024,
     roughnessMap: base.plasticScratchMap,
     normalMap: base.plasticMicroNormalMap,
-    normalScale: new THREE.Vector2(0.015, 0.015),
+    normalScale: new THREE.Vector2(0.012, 0.012),
     metalness: 0.0,
     ior: 1.59,
     reflectivity: 1.0,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.016,
-    envMapIntensity: 1.45,
+    clearcoat: 0.0,
+    envMapIntensity: 0.95,
     depthWrite: false,
   });
 
-  mat.customProgramCacheKey = () => 'cd-poly-pane-fresnel-v2';
+  mat.customProgramCacheKey = () => 'cd-poly-pane-optical-v4';
   mat.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
       float fresnelNV = clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0);
-      float schlick = 0.048 + 0.952 * pow(1.0 - fresnelNV, 5.0);
-      vec3 specSum = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
-      float specLuma = dot(specSum, vec3(0.2126, 0.7152, 0.0722));
-      float outLuma = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
-      diffuseColor.a = clamp(0.014 + schlick * 0.34 + specLuma * 0.22 + outLuma * 0.025, 0.012, 0.52);
+      float schlick = 0.052 + 0.948 * pow(1.0 - fresnelNV, 5.0);
+      vec3 cleanSpec = outgoingLight / (1.0 + outgoingLight * 1.65);
+      float specLuma = dot(cleanSpec, vec3(0.2126, 0.7152, 0.0722));
+      float paneAlpha = clamp(schlick * 0.52 + specLuma * 0.48, 0.02, 0.38);
+      outgoingLight = cleanSpec / max(paneAlpha, 0.04);
+      diffuseColor.a = paneAlpha;
       #include <opaque_fragment>
       `
     );
@@ -435,9 +443,9 @@ export function createTrayMaterial(
 ): THREE.MeshPhysicalMaterial {
   if (trayColor === 'clear') {
     const mat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color('#d2dce6'),
+      color: new THREE.Color('#9fb0c2'),
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.16,
       roughness: 0.05,
       roughnessMap: base.plasticScratchMap,
       metalness: 0.04,
@@ -445,10 +453,10 @@ export function createTrayMaterial(
       reflectivity: 1.0,
       clearcoat: 0.95,
       clearcoatRoughness: 0.028,
-      envMapIntensity: 2.1,
+      envMapIntensity: 1.75,
       depthWrite: false,
     });
-    mat.customProgramCacheKey = () => 'cd-clear-tray-tir-v1';
+    mat.customProgramCacheKey = () => 'cd-clear-tray-tir-v2';
     mat.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <opaque_fragment>',
@@ -456,7 +464,7 @@ export function createTrayMaterial(
         float tNV = clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0);
         float tRim = pow(1.0 - tNV, 2.2);
         outgoingLight += vec3(0.86, 0.92, 0.98) * pow(1.0 - tNV, 3.6) * 0.34;
-        diffuseColor.a = clamp(0.11 + tRim * 0.54, 0.10, 0.82);
+        diffuseColor.a = clamp(0.055 + tRim * 0.52, 0.05, 0.78);
         #include <opaque_fragment>
         `
       );

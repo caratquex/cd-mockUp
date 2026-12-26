@@ -196,7 +196,7 @@ export const useMockupStore = create<MockupState>((set, get) => ({
   trayColor: 'clear',
   obiVariant: '15_105_30',
   roomPreset: 'studio',
-  lightBrightness: 1.25,
+  lightBrightness: 1.0,
   lightAngle: 0,
   autoRotate: false,
 
@@ -458,7 +458,7 @@ export const useMockupStore = create<MockupState>((set, get) => ({
       trayColor: 'clear',
       obiVariant: '15_105_30',
       roomPreset: 'studio',
-      lightBrightness: 1.25,
+      lightBrightness: 1.0,
       lightAngle: 0,
       autoRotate: false,
       exportScale: 2,

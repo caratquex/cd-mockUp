@@ -63,68 +63,67 @@ function buildHdriDataTexture(preset: RoomLightingPreset): THREE.DataTexture {
   let flags: FlagSpec[];
 
   if (preset === 'daylight') {
-    skyRgb = [0.78, 0.82, 0.88];
-    horizonRgb = [0.95, 0.96, 0.98];
-    floorRgb = [0.58, 0.60, 0.64];
+    skyRgb = [0.56, 0.60, 0.66];
+    horizonRgb = [0.68, 0.70, 0.74];
+    floorRgb = [0.36, 0.38, 0.42];
     boxes = [
       // Main overhead daylight diffuser
-      { azDeg: 8, elDeg: 66, widthDeg: 118, heightDeg: 44, softness: 0.45, rgb: [1.0, 0.99, 0.96], intensity: 6.2 },
+      { azDeg: 0, elDeg: 70, widthDeg: 110, heightDeg: 38, softness: 0.50, rgb: [1.0, 0.99, 0.97], intensity: 4.2 },
       // Tall cool left rim strip (carves spine ribs, hinge pins & acrylic bevel)
-      { azDeg: -72, elDeg: 14, widthDeg: 22, heightDeg: 95, softness: 0.35, rgb: [0.90, 0.95, 1.0], intensity: 9.8 },
-      // Diagonal hero window strip sweeping across clear lid
-      { azDeg: 42, elDeg: 24, widthDeg: 16, heightDeg: 84, tiltDeg: -16, softness: 0.32, rgb: [1.0, 0.99, 0.98], intensity: 7.4 },
-      // Elevated rear fill (keeps white back cover crisp, zero flat horizon glare)
-      { azDeg: 170, elDeg: 48, widthDeg: 120, heightDeg: 42, softness: 0.55, rgb: [0.96, 0.98, 1.0], intensity: 4.5 },
-      // Right rear accent rim
-      { azDeg: 128, elDeg: 16, widthDeg: 20, heightDeg: 82, softness: 0.35, rgb: [1.0, 0.95, 0.90], intensity: 6.5 },
+      { azDeg: -78, elDeg: 14, widthDeg: 18, heightDeg: 86, softness: 0.38, rgb: [0.90, 0.95, 1.0], intensity: 6.2 },
+      // Front-right oblique acrylic glint strip
+      { azDeg: 60, elDeg: 28, widthDeg: 11, heightDeg: 74, tiltDeg: -20, softness: 0.40, rgb: [1.0, 0.99, 0.98], intensity: 4.0 },
+      // Elevated rear fill (clean Back inlay)
+      { azDeg: 180, elDeg: 56, widthDeg: 115, heightDeg: 34, softness: 0.55, rgb: [0.97, 0.98, 1.0], intensity: 3.6 },
+      // Right-rear warm bevel rim
+      { azDeg: 118, elDeg: 16, widthDeg: 18, heightDeg: 78, softness: 0.38, rgb: [1.0, 0.95, 0.90], intensity: 4.6 },
     ];
     flags = [
-      // Negative fill cards next to strips so metallic CDs & acrylic bevels retain crisp dark contrast
-      { azDeg: -42, elDeg: 10, widthDeg: 26, heightDeg: 72, softness: 0.3, floor: 0.08 },
-      { azDeg: 74, elDeg: 8, widthDeg: 24, heightDeg: 68, softness: 0.3, floor: 0.09 },
+      // Side grazing negative-fill cards (smooth feather, clear of front/3-4 reflections)
+      { azDeg: -46, elDeg: 0, widthDeg: 22, heightDeg: 58, softness: 0.45, floor: 0.14 },
+      { azDeg: 88, elDeg: 0, widthDeg: 24, heightDeg: 58, softness: 0.45, floor: 0.14 },
     ];
   } else if (preset === 'dark') {
-    skyRgb = [0.05, 0.06, 0.08];
-    horizonRgb = [0.10, 0.11, 0.14];
-    floorRgb = [0.025, 0.027, 0.032];
+    skyRgb = [0.04, 0.045, 0.06];
+    horizonRgb = [0.08, 0.09, 0.11];
+    floorRgb = [0.02, 0.022, 0.028];
     boxes = [
       // Overhead sculpted softbox
-      { azDeg: -6, elDeg: 68, widthDeg: 82, heightDeg: 32, softness: 0.4, rgb: [1.0, 0.97, 0.94], intensity: 6.5 },
+      { azDeg: 0, elDeg: 70, widthDeg: 110, heightDeg: 38, softness: 0.50, rgb: [1.0, 0.99, 0.97], intensity: 4.6 },
       // Intense cool left knife rim
-      { azDeg: -68, elDeg: 12, widthDeg: 14, heightDeg: 98, softness: 0.28, rgb: [0.84, 0.92, 1.0], intensity: 12.5 },
-      // Right diagonal acrylic glint strip
-      { azDeg: 44, elDeg: 22, widthDeg: 12, heightDeg: 84, tiltDeg: -18, softness: 0.28, rgb: [1.0, 0.96, 0.92], intensity: 9.2 },
-      // Rear subtle elevated fill so Back inlay remains legible
-      { azDeg: 174, elDeg: 46, widthDeg: 96, heightDeg: 36, softness: 0.5, rgb: [0.88, 0.92, 1.0], intensity: 3.8 },
-      // Right-rear warm rim
-      { azDeg: 132, elDeg: 14, widthDeg: 14, heightDeg: 78, softness: 0.3, rgb: [1.0, 0.91, 0.82], intensity: 7.8 },
+      { azDeg: -78, elDeg: 14, widthDeg: 18, heightDeg: 86, softness: 0.38, rgb: [0.90, 0.95, 1.0], intensity: 8.2 },
+      // Front-right oblique acrylic glint strip
+      { azDeg: 60, elDeg: 28, widthDeg: 11, heightDeg: 74, tiltDeg: -20, softness: 0.40, rgb: [1.0, 0.99, 0.98], intensity: 5.0 },
+      // Elevated rear fill (clean Back inlay)
+      { azDeg: 180, elDeg: 56, widthDeg: 115, heightDeg: 34, softness: 0.55, rgb: [0.97, 0.98, 1.0], intensity: 3.0 },
+      // Right-rear warm bevel rim
+      { azDeg: 118, elDeg: 16, widthDeg: 18, heightDeg: 78, softness: 0.38, rgb: [1.0, 0.95, 0.90], intensity: 5.8 },
     ];
     flags = [
-      { azDeg: -18, elDeg: 6, widthDeg: 36, heightDeg: 58, softness: 0.25, floor: 0.01 },
-      { azDeg: 82, elDeg: 8, widthDeg: 32, heightDeg: 62, softness: 0.25, floor: 0.01 },
+      { azDeg: -46, elDeg: 0, widthDeg: 22, heightDeg: 58, softness: 0.45, floor: 0.015 },
+      { azDeg: 88, elDeg: 0, widthDeg: 24, heightDeg: 58, softness: 0.45, floor: 0.015 },
     ];
   } else {
-    // 'studio': balanced neutral photography cyclorama with crisp high-contrast softboxes + black flags
-    skyRgb = [0.22, 0.24, 0.28];
-    horizonRgb = [0.34, 0.36, 0.41];
-    floorRgb = [0.10, 0.11, 0.13];
+    // 'studio': balanced neutral photography cyclorama with crisp softboxes + side flags
+    skyRgb = [0.16, 0.17, 0.20];
+    horizonRgb = [0.22, 0.23, 0.27];
+    floorRgb = [0.06, 0.065, 0.075];
     boxes = [
-      // 1. Overhead main feathered softbox (warm-neutral 5200K)
-      { azDeg: 4, elDeg: 66, widthDeg: 108, heightDeg: 40, softness: 0.45, rgb: [1.0, 0.98, 0.95], intensity: 7.0 },
-      // 2. Tall left cool rim strip (6500K) carving spine ribs, hinge pins & obi fold
-      { azDeg: -68, elDeg: 14, widthDeg: 18, heightDeg: 96, softness: 0.32, rgb: [0.88, 0.94, 1.0], intensity: 11.2 },
-      // 3. Right-front diagonal hero reflection strip sweeping across clear front lid
-      { azDeg: 40, elDeg: 24, widthDeg: 13, heightDeg: 86, tiltDeg: -16, softness: 0.3, rgb: [1.0, 0.99, 0.98], intensity: 6.2 },
-      // 4. Elevated rear bounce softbox (off-axis so Back inlays read crisp with deep blacks)
-      { azDeg: 168, elDeg: 52, widthDeg: 112, heightDeg: 34, softness: 0.55, rgb: [0.96, 0.98, 1.0], intensity: 4.4 },
-      // 5. Right-rear warm bevel accent strip
-      { azDeg: 126, elDeg: 15, widthDeg: 18, heightDeg: 82, softness: 0.32, rgb: [1.0, 0.94, 0.88], intensity: 7.4 },
+      // 1. Overhead main softbox
+      { azDeg: 0, elDeg: 70, widthDeg: 110, heightDeg: 38, softness: 0.50, rgb: [1.0, 0.99, 0.97], intensity: 4.4 },
+      // 2. Left cool rim strip (spine ribs / Obi / hinge pins)
+      { azDeg: -78, elDeg: 14, widthDeg: 18, heightDeg: 86, softness: 0.38, rgb: [0.90, 0.95, 1.0], intensity: 6.8 },
+      // 3. Front-right oblique acrylic glint strip (sweeps across lid when rotating)
+      { azDeg: 60, elDeg: 28, widthDeg: 11, heightDeg: 74, tiltDeg: -20, softness: 0.40, rgb: [1.0, 0.99, 0.98], intensity: 3.8 },
+      // 4. Rear elevated fill (clean Back inlay)
+      { azDeg: 180, elDeg: 56, widthDeg: 115, heightDeg: 34, softness: 0.55, rgb: [0.97, 0.98, 1.0], intensity: 3.6 },
+      // 5. Right-rear warm bevel rim
+      { azDeg: 118, elDeg: 16, widthDeg: 18, heightDeg: 78, softness: 0.38, rgb: [1.0, 0.95, 0.90], intensity: 4.8 },
     ];
     flags = [
-      // Deep black negative-fill cards right beside key strips for snappy metallic CD & acrylic contrast
-      { azDeg: -38, elDeg: 8, widthDeg: 28, heightDeg: 68, softness: 0.28, floor: 0.015 },
-      { azDeg: 76, elDeg: 6, widthDeg: 26, heightDeg: 64, softness: 0.28, floor: 0.018 },
-      { azDeg: -135, elDeg: 10, widthDeg: 30, heightDeg: 60, softness: 0.32, floor: 0.02 },
+      // Side grazing angles only, smooth feather
+      { azDeg: -46, elDeg: 0, widthDeg: 22, heightDeg: 58, softness: 0.45, floor: 0.04 },
+      { azDeg: 88, elDeg: 0, widthDeg: 24, heightDeg: 58, softness: 0.45, floor: 0.04 },
     ];
   }
 
@@ -151,7 +150,9 @@ function buildHdriDataTexture(preset: RoomLightingPreset): THREE.DataTexture {
 
     for (let x = 0; x < width; x++) {
       const u = (x + 0.5) / width;
-      const az = (u - 0.5) * Math.PI * 2;
+      // Match Three.js equirectUv(dir): u = atan(dir.z, dir.x)/(2pi)+0.5 -> compass azimuth (0=+Z, -90=-X, +90=+X)
+      const phi = (u - 0.5) * Math.PI * 2;
+      const az = Math.atan2(Math.cos(phi), Math.sin(phi));
 
       let r = baseR;
       let g = baseG;

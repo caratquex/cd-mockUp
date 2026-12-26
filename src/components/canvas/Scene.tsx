@@ -26,12 +26,12 @@ interface RoomRigConfig {
 const ROOM_PRESETS: Record<RoomLightingPreset, RoomRigConfig> = {
   studio: {
     backdropClass: 'backdrop-studio',
-    envIntensity: 0.92,
-    ambientIntensity: 0.3,
+    envIntensity: 0.62,
+    ambientIntensity: 0.20,
     ambientColor: '#fbfcff',
-    keyIntensity: 1.45,
+    keyIntensity: 2.05,
     keyColor: '#fffdf9',
-    rearIntensity: 1.25,
+    rearIntensity: 1.75,
     rearColor: '#f6f8ff',
     shadowOpacityTight: 0.52,
     shadowOpacityWide: 0.28,
@@ -39,12 +39,12 @@ const ROOM_PRESETS: Record<RoomLightingPreset, RoomRigConfig> = {
   },
   daylight: {
     backdropClass: 'backdrop-daylight',
-    envIntensity: 1.0,
-    ambientIntensity: 0.44,
+    envIntensity: 0.72,
+    ambientIntensity: 0.32,
     ambientColor: '#ffffff',
-    keyIntensity: 1.55,
+    keyIntensity: 2.15,
     keyColor: '#fffef9',
-    rearIntensity: 1.38,
+    rearIntensity: 1.85,
     rearColor: '#f5f8ff',
     shadowOpacityTight: 0.34,
     shadowOpacityWide: 0.18,
@@ -52,12 +52,12 @@ const ROOM_PRESETS: Record<RoomLightingPreset, RoomRigConfig> = {
   },
   dark: {
     backdropClass: 'backdrop-dark',
-    envIntensity: 0.72,
-    ambientIntensity: 0.14,
+    envIntensity: 0.52,
+    ambientIntensity: 0.10,
     ambientColor: '#eef2fb',
-    keyIntensity: 1.2,
+    keyIntensity: 1.75,
     keyColor: '#fffcf7',
-    rearIntensity: 0.85,
+    rearIntensity: 1.25,
     rearColor: '#c9d8ff',
     shadowOpacityTight: 0.62,
     shadowOpacityWide: 0.36,
@@ -93,7 +93,7 @@ function LightingRig() {
   useEffect(() => {
     scene.environmentIntensity = cfg.envIntensity * lightBrightness;
     scene.environmentRotation.set(0, angleRad, 0);
-    gl.toneMappingExposure = 1.0 * lightBrightness;
+    gl.toneMappingExposure = 1.0;
   }, [gl, scene, cfg.envIntensity, lightBrightness, angleRad]);
 
   const keyX = Math.sin(angleRad + 0.65) * 4.5;
@@ -360,7 +360,7 @@ export function Scene() {
           alpha: true,
           preserveDrawingBuffer: true,
           powerPreference: 'high-performance',
-          toneMapping: THREE.AgXToneMapping,
+          toneMapping: THREE.NeutralToneMapping,
           toneMappingExposure: 1.0,
         }}
         onCreated={({ gl }) => {

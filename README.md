@@ -76,6 +76,7 @@ Each layer can also be **toggled visible/hidden** or **cleared** individually.
 - **Angle** — rotate the HDRI and key light around the case
 
 ### Multi-Project Workspace
+- First-time visitors start with the built-in **Reference Guide** mockup (`SHIN SEKAI` `SSN-003`) pre-loaded across all 7 slots with print trim specs and shortcut notes; reload a fresh **Reference guide** project anytime from the project switcher
 - Create, switch, rename, and delete multiple mockup projects from the top of the panel
 - Every project keeps its own artwork images, fit/crop settings, poses, materials, lighting, and optional linked folder
 

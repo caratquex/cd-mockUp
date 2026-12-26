@@ -91,13 +91,15 @@ export function JewelCase() {
     const paperMats = {} as Record<SlotId, THREE.MeshPhysicalMaterial>;
     for (const id of PAPER_SLOTS) {
       paperMats[id] = new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color('#eeede8'),
+        color: new THREE.Color('#f2f1ec'),
         roughness: PAPER_STOCK_PRESETS.silk.roughness,
         metalness: 0.0,
         bumpMap: baseAssets.paperBumpMap,
         bumpScale: PAPER_STOCK_PRESETS.silk.bumpScale,
         clearcoat: PAPER_STOCK_PRESETS.silk.clearcoat,
         clearcoatRoughness: PAPER_STOCK_PRESETS.silk.clearcoatRoughness,
+        specularIntensity: PAPER_STOCK_PRESETS.silk.specularIntensity,
+        envMapIntensity: PAPER_STOCK_PRESETS.silk.envMapIntensity,
         emissive: new THREE.Color('#dbe8ff'),
         emissiveIntensity: 0,
       });
@@ -246,6 +248,8 @@ export function JewelCase() {
       m.clearcoat = preset.clearcoat;
       m.clearcoatRoughness = preset.clearcoatRoughness;
       m.bumpScale = preset.bumpScale;
+      m.specularIntensity = preset.specularIntensity;
+      m.envMapIntensity = preset.envMapIntensity;
       m.needsUpdate = true;
     }
   }, [paperStock, mats]);

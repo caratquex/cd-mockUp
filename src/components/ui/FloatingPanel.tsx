@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from 'react';
 import {
+  BookOpen,
   Check,
   ChevronDown,
   ChevronRight,
@@ -34,6 +35,7 @@ import {
 import { ingestFiles } from '../../hooks/useClipboardPaste';
 import {
   createProject,
+  createReferenceGuideProject,
   deleteProject,
   importFolderFilesFallback,
   linkFolderToActiveProject,
@@ -453,7 +455,7 @@ export function FloatingPanel({ onExportPng }: FloatingPanelProps) {
                   </button>
                 );
               })}
-              <div className="mt-1 border-t border-white/[0.08] pt-1">
+              <div className="mt-1 flex flex-col gap-0.5 border-t border-white/[0.08] pt-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -464,6 +466,17 @@ export function FloatingPanel({ onExportPng }: FloatingPanelProps) {
                 >
                   <Plus className="h-3 w-3" />
                   New project
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProjectMenuOpen(false);
+                    void createReferenceGuideProject();
+                  }}
+                  className="flex w-full items-center gap-1.5 rounded-[7px] px-2 py-1.5 text-[11px] font-medium text-white/70 transition-colors hover:bg-white/[0.08] hover:text-white"
+                >
+                  <BookOpen className="h-3 w-3" />
+                  Reference guide
                 </button>
               </div>
             </div>
@@ -620,6 +633,30 @@ export function FloatingPanel({ onExportPng }: FloatingPanelProps) {
                   </button>
                 );
               })}
+              <div className="mt-1 flex flex-col gap-0.5 border-t border-white/[0.08] pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProjectMenuOpen(false);
+                    void createProject();
+                  }}
+                  className="flex w-full items-center gap-1.5 rounded-[6px] px-2 py-1.5 text-[11px] font-medium text-white/70 transition-colors hover:bg-white/[0.08] hover:text-white"
+                >
+                  <Plus className="h-3 w-3" />
+                  New project
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProjectMenuOpen(false);
+                    void createReferenceGuideProject();
+                  }}
+                  className="flex w-full items-center gap-1.5 rounded-[6px] px-2 py-1.5 text-[11px] font-medium text-white/70 transition-colors hover:bg-white/[0.08] hover:text-white"
+                >
+                  <BookOpen className="h-3 w-3" />
+                  Reference guide
+                </button>
+              </div>
             </div>
           )}
         </div>

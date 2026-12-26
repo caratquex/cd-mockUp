@@ -12,6 +12,7 @@ export interface ProjectMeta {
 export interface ProjectRegistry {
   activeProjectId: string;
   projects: ProjectMeta[];
+  demoSeeded?: boolean;
 }
 
 const REGISTRY_KEY = 'cd-mockup:v2:registry';
@@ -40,7 +41,10 @@ export async function saveRegistry(registry: ProjectRegistry): Promise<void> {
   await set(REGISTRY_KEY, registry);
 }
 
-export async function loadOrMigrateRegistry(): Promise<ProjectRegistry> {
+export async function loadOrMigrateRegistry(): Promise<{
+  registry: ProjectRegistry;
+  isFirstLaunch: boolean;
+}> {
   const existing = await get<ProjectRegistry>(REGISTRY_KEY);
   if (existing && Array.isArray(existing.projects) && existing.projects.length > 0) {
     const activeExists = existing.projects.some((p) => p.id === existing.activeProjectId);
@@ -50,9 +54,9 @@ export async function loadOrMigrateRegistry(): Promise<ProjectRegistry> {
         activeProjectId: existing.projects[0].id,
       };
       await saveRegistry(fixed);
-      return fixed;
+      return { registry: fixed, isFirstLaunch: false };
     }
-    return existing;
+    return { registry: existing, isFirstLaunch: false };
   }
 
   // Migrate any legacy v1 single-project IndexedDB state seamlessly into the first project
@@ -61,28 +65,37 @@ export async function loadOrMigrateRegistry(): Promise<ProjectRegistry> {
   if (legacySettings) {
     await set(settingsKey(defaultId), legacySettings);
   }
+  let anyLegacyBlobFound = false;
   await Promise.all(
     CD_SLOTS.map(async (spec) => {
       const legacyBlob = await get<Blob>(`${LEGACY_BLOB_PREFIX}${spec.id}`);
       if (legacyBlob instanceof Blob && legacyBlob.size > 0) {
+        anyLegacyBlobFound = true;
         await set(blobKey(defaultId, spec.id), legacyBlob);
       }
     })
   );
 
+  const hadLegacyData = Boolean(legacySettings || anyLegacyBlobFound);
   const registry: ProjectRegistry = {
     activeProjectId: defaultId,
+    demoSeeded: hadLegacyData,
     projects: [
       {
         id: defaultId,
-        name: 'Untitled CD',
+        name: hadLegacyData ? 'Untitled CD' : 'Reference Guide',
         updatedAt: Date.now(),
         linkedFolderName: null,
       },
     ],
   };
   await saveRegistry(registry);
-  return registry;
+  return { registry, isFirstLaunch: !hadLegacyData };
+}
+
+export async function hasAnyProjectBlobs(projectId: string): Promise<boolean> {
+  const results = await Promise.all(CD_SLOTS.map((spec) => loadProjectBlob(projectId, spec.id)));
+  return results.some(Boolean);
 }
 
 export async function loadProjectSettings(projectId: string): Promise<PersistedSettings | undefined> {

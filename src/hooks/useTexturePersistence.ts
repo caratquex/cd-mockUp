@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react';
 import {
   buildSettingsSnapshot,
+  initializeProjectsRegistry,
   loadProjectIntoStore,
 } from '../services/projectManager';
 import {
-  loadOrMigrateRegistry,
   saveProjectBlob,
   saveProjectSettings,
   saveSlotFileHandle,
@@ -39,7 +39,7 @@ export function useTexturePersistence() {
 
     (async () => {
       try {
-        const reg = await loadOrMigrateRegistry();
+        const reg = await initializeProjectsRegistry();
         if (cancelled) return;
         useMockupStore.getState().setProjectsState(reg.activeProjectId, reg.projects);
         await loadProjectIntoStore(reg.activeProjectId);

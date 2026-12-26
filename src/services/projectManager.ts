@@ -1,4 +1,4 @@
-import { CD_SLOTS, type SlotId } from '../config/slots';
+import { CD_SLOTS, detectShinSekaiBleed, type SlotId } from '../config/slots';
 import {
   isFileSystemAccessSupported,
   isOpenFilePickerSupported,
@@ -7,6 +7,8 @@ import {
 } from './localFolderSync';
 import {
   deleteProjectData,
+  hasAnyProjectBlobs,
+  loadOrMigrateRegistry,
   loadProjectBlob,
   loadProjectSettings,
   saveProjectBlob,
@@ -15,10 +17,16 @@ import {
   saveRegistry,
   saveSlotFileHandle,
   type ProjectMeta,
+  type ProjectRegistry,
 } from './projectStorage';
+import {
+  REFERENCE_GUIDE_SETTINGS,
+  generateReferenceGuideSlots,
+} from './referenceMockup';
 import { useMockupStore, type PersistedSettings } from '../store/useMockupStore';
 
 let switchToken = 0;
+let initRegistryPromise: Promise<ProjectRegistry> | null = null;
 
 export function buildSettingsSnapshot(): PersistedSettings {
   const s = useMockupStore.getState();
@@ -108,7 +116,114 @@ export async function loadProjectIntoStore(projectId: string): Promise<void> {
 
 function persistRegistryNow(activeProjectId: string, projects: ProjectMeta[]) {
   useMockupStore.getState().setProjectsState(activeProjectId, projects);
-  void saveRegistry({ activeProjectId, projects }).catch(() => {});
+  void saveRegistry({ activeProjectId, projects, demoSeeded: true }).catch(() => {});
+}
+
+async function seedReferenceGuideIntoProject(projectId: string): Promise<void> {
+  const generated = await generateReferenceGuideSlots();
+  const transforms = {} as PersistedSettings['transforms'];
+
+  for (const item of generated) {
+    const { detected } = detectShinSekaiBleed(
+      item.slotId,
+      item.width,
+      item.height,
+      REFERENCE_GUIDE_SETTINGS.obiVariant
+    );
+    transforms[item.slotId] = {
+      fit: 'cover',
+      scale: 1,
+      offsetX: 0,
+      offsetY: 0,
+      trimBleed: detected,
+      autoBleedDetected: detected,
+      naturalWidth: item.width,
+      naturalHeight: item.height,
+      visible: true,
+      fileName: item.fileName,
+    };
+  }
+
+  const settings: PersistedSettings = {
+    ...REFERENCE_GUIDE_SETTINGS,
+    transforms,
+  };
+
+  await Promise.all([
+    saveProjectSettings(projectId, settings),
+    ...generated.map((item) => saveProjectBlob(projectId, item.slotId, item.blob)),
+  ]);
+}
+
+function getNextReferenceGuideName(projects: ProjectMeta[]): string {
+  const existing = new Set(projects.map((p) => p.name.toLowerCase()));
+  if (!existing.has('reference guide')) return 'Reference Guide';
+  let idx = 2;
+  while (existing.has(`reference guide ${idx}`)) idx += 1;
+  return `Reference Guide ${idx}`;
+}
+
+export async function initializeProjectsRegistry(): Promise<ProjectRegistry> {
+  if (initRegistryPromise) return initRegistryPromise;
+
+  initRegistryPromise = (async () => {
+    const { registry, isFirstLaunch } = await loadOrMigrateRegistry();
+    const shouldSeedEmptyDefault =
+      !registry.demoSeeded &&
+      registry.projects.length === 1 &&
+      registry.projects[0].id === 'proj-default' &&
+      !registry.projects[0].linkedFolderName &&
+      !(await hasAnyProjectBlobs('proj-default'));
+
+    if (isFirstLaunch || shouldSeedEmptyDefault) {
+      await seedReferenceGuideIntoProject(registry.activeProjectId);
+      const seededRegistry: ProjectRegistry = {
+        ...registry,
+        demoSeeded: true,
+        projects: registry.projects.map((p) =>
+          p.id === registry.activeProjectId
+            ? { ...p, name: 'Reference Guide', updatedAt: Date.now() }
+            : p
+        ),
+      };
+      await saveRegistry(seededRegistry);
+      return seededRegistry;
+    }
+
+    if (!registry.demoSeeded) {
+      const updatedRegistry: ProjectRegistry = { ...registry, demoSeeded: true };
+      await saveRegistry(updatedRegistry);
+      return updatedRegistry;
+    }
+
+    return registry;
+  })();
+
+  try {
+    return await initRegistryPromise;
+  } catch (err) {
+    initRegistryPromise = null;
+    throw err;
+  }
+}
+
+export async function createReferenceGuideProject(): Promise<string> {
+  await flushCurrentProjectSettings();
+  const s = useMockupStore.getState();
+  const name = getNextReferenceGuideName(s.projects);
+  const id = `proj-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const meta: ProjectMeta = {
+    id,
+    name,
+    updatedAt: Date.now(),
+    linkedFolderName: null,
+  };
+  await seedReferenceGuideIntoProject(id);
+  const nextProjects = [...useMockupStore.getState().projects, meta];
+  persistRegistryNow(id, nextProjects);
+  await loadProjectIntoStore(id);
+  useMockupStore.getState().setToast(`Loaded "${name}"`);
+  return id;
 }
 
 export async function createProject(name?: string): Promise<string> {
